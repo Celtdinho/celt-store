@@ -2,7 +2,7 @@
   <img src="static/img/LogoCeltstore.jpeg" alt="Celt Store Logo" width="110" style="border-radius: 18px;" />
 </p>
 
-<h1 align="center">Celt Store — Sistem Manajemen Jasa Joki & Boosting Game</h1>
+<h1 align="center">Celt Store — Sistem Manajemen Transaksi Jasa Joki & Boosting Game</h1>
 
 <p align="center">
   Aplikasi web manajemen operasional dan order jasa joki/boosting game berbasis <strong>Python Flask</strong> dengan perlindungan <strong>Field-Level Encryption (AES-256-CBC)</strong>.
