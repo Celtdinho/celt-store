@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login Admin — Celt Store</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/LogoCeltstore.jpeg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            canvas: '#09090b',
+            surface: '#111114',
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      background-color: #09090b;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.08), transparent 45%),
+        linear-gradient(to right, rgba(39, 39, 42, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(39, 39, 42, 0.25) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+  </style>
+</head>
+<body class="flex min-h-screen items-center justify-center p-4 text-zinc-100 antialiased">
+  <div class="w-full max-w-md">
+    <!-- Header Brand -->
+    <div class="mb-7 text-center">
+      <div class="mx-auto mb-4 flex justify-center">
+        <img src="{{ url_for('static', filename='img/LogoCeltstore.jpeg') }}" class="w-16 h-16 rounded-2xl object-cover shadow-lg ring-1 ring-zinc-700/60" alt="Celt Store">
+      </div>
+      <h1 class="text-2xl font-semibold tracking-tight text-white">Celt Store</h1>
+      <p class="mt-1.5 text-sm text-zinc-400">
+        Sistem Manajemen Internal · {{ algo_name }}
+      </p>
+    </div>
+
+    <!-- Card Login -->
+    <div class="rounded-2xl border border-zinc-800 bg-surface/95 p-6 shadow-2xl shadow-black/50 backdrop-blur sm:p-7">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mb-5 space-y-2">
+            {% for category, message in messages %}
+              {% if category == 'error' %}
+                <div class="flex items-center gap-2 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-300">
+                  <i data-lucide="alert-circle" class="h-4 w-4 shrink-0 text-rose-400"></i>
+                  <span>{{ message }}</span>
+                </div>
+              {% else %}
+                <div class="flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800/80 px-3.5 py-2.5 text-xs font-medium text-zinc-200">
+                  <i data-lucide="info" class="h-4 w-4 shrink-0 text-zinc-400"></i>
+                  <span>{{ message }}</span>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login', next=request.args.get('next')) }}" class="space-y-4">
+        <div>
+          <label for="username" class="mb-1.5 block text-xs font-medium text-zinc-300">
+            Username Admin
+          </label>
+          <div class="relative">
+            <i data-lucide="user" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"></i>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              required
+              autofocus
+              autocomplete="username"
+              placeholder="admin"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder-zinc-600 transition-colors focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="password" class="mb-1.5 block text-xs font-medium text-zinc-300">
+            Password
+          </label>
+          <div class="relative">
+            <i data-lucide="lock" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"></i>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-10 text-sm text-white placeholder-zinc-600 transition-colors focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+            <button
+              type="button"
+              onclick="togglePassword()"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
+              aria-label="Tampilkan password"
+            >
+              <i id="eye-icon" data-lucide="eye" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+        >
+          <span>Masuk ke Dashboard</span>
+          <i data-lucide="arrow-right" class="h-4 w-4"></i>
+        </button>
+      </form>
+    </div>
+
+    <p class="mt-5 text-center text-xs text-zinc-500">
+      Password di-hash menggunakan Werkzeug · Data pelanggan dienkripsi {{ algo_name }}
+    </p>
+  </div>
+
+  <script>
+    lucide.createIcons();
+    function togglePassword() {
+      const input = document.getElementById('password');
+      const icon = document.getElementById('eye-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>

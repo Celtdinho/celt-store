@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+{% block title %}Audit Enkripsi Database — Celt Store{% endblock %}
+{% block page_title %}Audit Enkripsi Database{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Overview Spec Card -->
+  <div class="rounded-xl border border-zinc-800/80 bg-surface p-5">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-400">
+          <i data-lucide="shield-check" class="h-3 w-3"></i>
+          Audit Keamanan Internal
+        </div>
+        <h2 class="mt-2.5 text-lg font-semibold tracking-tight text-white">
+          Verifikasi Field-Level Encryption
+        </h2>
+        <p class="mt-1 text-sm text-zinc-400">
+          Halaman ini membandingkan data mentah yang tersimpan di <code class="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-200">{{ db_filename }}</code> dengan hasil dekripsi server, serta menyediakan alat uji enkripsi/dekripsi {{ algo_name }}.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:shrink-0">
+        <div class="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">Algoritma</div>
+          <div class="mt-0.5 font-mono text-xs font-medium text-emerald-400">{{ algo_name }}</div>
+        </div>
+        <div class="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">Kunci</div>
+          <div class="mt-0.5 font-mono text-xs font-medium text-zinc-100">{{ key_bits }}-bit (32B)</div>
+        </div>
+        <div class="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">IV Acak</div>
+          <div class="mt-0.5 font-mono text-xs font-medium text-zinc-100">{{ iv_bytes }} Byte</div>
+        </div>
+        <div class="rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2">
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">Key ID</div>
+          <div class="mt-0.5 font-mono text-xs font-medium text-zinc-300">{{ key_fingerprint[:10] }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Flow Strip -->
+    <div class="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800/80 pt-4 text-[11px] font-mono text-zinc-400">
+      <span class="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-zinc-200">1. Plaintext</span>
+      <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-zinc-600"></i>
+      <span class="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-zinc-200">2. PKCS#7 Pad + IV Acak (16B)</span>
+      <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-zinc-600"></i>
+      <span class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">3. AES-256-CBC Encrypt</span>
+      <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-zinc-600"></i>
+      <span class="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-zinc-200">4. Base64(IV + Ciphertext) → SQLite</span>
+    </div>
+  </div>
+
+  <!-- Simulator Enkripsi / Dekripsi Manual -->
+  <div class="grid gap-5 lg:grid-cols-2">
+    <!-- Panel Enkripsi -->
+    <div class="rounded-xl border border-zinc-800/80 bg-surface p-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+            <i data-lucide="lock" class="h-3.5 w-3.5"></i>
+          </div>
+          <h3 class="text-sm font-semibold text-white">Simulasi Enkripsi</h3>
+        </div>
+        <span class="text-[11px] text-zinc-500">Plaintext → AES-256-CBC</span>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="sim-plaintext" class="mb-1.5 block text-xs font-medium text-zinc-300">
+            Teks Asli (Plaintext)
+          </label>
+          <textarea
+            id="sim-plaintext"
+            rows="2"
+            placeholder="Ketik teks sembarang, misal: Raka Pratama atau 081234567890"
+            class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          ></textarea>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            <button type="button" onclick="fillSample('Raka Pratama')" class="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-400 hover:text-white">Raka Pratama</button>
+            <button type="button" onclick="fillSample('081234567890')" class="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-400 hover:text-white">081234567890</button>
+            <button type="button" onclick="fillSample('123456789 (2345)')" class="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[11px] text-zinc-400 hover:text-white">123456789 (2345)</button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="runEncrypt()"
+          class="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+        >
+          <i data-lucide="key-round" class="h-4 w-4"></i>
+          <span>Enkripsi dengan IV Acak</span>
+        </button>
+
+        <div id="encrypt-error" class="hidden rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+
+        <!-- Output Enkripsi -->
+        <div id="encrypt-result" class="hidden space-y-2.5 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
+          <div>
+            <div class="flex items-center justify-between text-[11px] text-zinc-500">
+              <span>IV Acak (16 byte · Hex)</span>
+              <span class="font-mono text-[10px] text-emerald-400" id="enc-count"></span>
+            </div>
+            <div id="res-iv-hex" class="mt-1 break-all font-mono text-xs text-amber-300"></div>
+          </div>
+          <div>
+            <div class="text-[11px] text-zinc-500">Ciphertext Murni (Base64)</div>
+            <div id="res-cipher-b64" class="mt-1 break-all font-mono text-xs text-zinc-300"></div>
+          </div>
+          <div class="border-t border-zinc-800/80 pt-2.5">
+            <div class="flex items-center justify-between text-[11px] text-zinc-400">
+              <span>Format Disimpan di SQLite <code class="text-zinc-500">Base64(IV + Ciphertext)</code></span>
+              <button
+                type="button"
+                onclick="copyText('res-combined-b64')"
+                class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-emerald-400 hover:bg-emerald-500/10"
+              >
+                <i data-lucide="copy" class="h-3 w-3"></i> Salin
+              </button>
+            </div>
+            <div id="res-combined-b64" class="mt-1 break-all font-mono text-xs font-medium text-emerald-300"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Dekripsi -->
+    <div class="rounded-xl border border-zinc-800/80 bg-surface p-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200">
+            <i data-lucide="unlock" class="h-3.5 w-3.5"></i>
+          </div>
+          <h3 class="text-sm font-semibold text-white">Simulasi Dekripsi</h3>
+        </div>
+        <span class="text-[11px] text-zinc-500">Base64(IV + Ciphertext) → Plaintext</span>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div>
+          <label for="sim-payload" class="mb-1.5 block text-xs font-medium text-zinc-300">
+            Payload Base64 (IV + Ciphertext)
+          </label>
+          <textarea
+            id="sim-payload"
+            rows="3"
+            placeholder="Tempel hasil enkripsi Base64 di sini (otomatis terisi setelah enkripsi)"
+            class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 font-mono text-xs text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          ></textarea>
+        </div>
+
+        <button
+          type="button"
+          onclick="runDecrypt()"
+          class="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zinc-700"
+        >
+          <i data-lucide="scan-text" class="h-4 w-4"></i>
+          <span>Dekripsi Kembali</span>
+        </button>
+
+        <div id="decrypt-error" class="hidden rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+
+        <!-- Output Dekripsi -->
+        <div id="decrypt-result" class="hidden space-y-2.5 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
+          <div>
+            <div class="text-[11px] text-zinc-500">IV yang Diekstrak (16 byte pertama · Hex)</div>
+            <div id="dec-iv-hex" class="mt-1 break-all font-mono text-xs text-amber-300"></div>
+          </div>
+          <div class="border-t border-zinc-800/80 pt-2.5">
+            <div class="flex items-center justify-between text-[11px] text-zinc-400">
+              <span>Hasil Dekripsi (Plaintext)</span>
+              <span id="dec-match" class="hidden items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+                Cocok 100%
+              </span>
+            </div>
+            <div id="dec-plaintext" class="mt-1 break-words text-sm font-semibold text-white"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel Side-by-Side Comparison -->
+  <div class="overflow-hidden rounded-xl border border-zinc-800/80 bg-surface">
+    <div class="flex flex-col gap-3 border-b border-zinc-800/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h3 class="text-sm font-semibold text-white">Perbandingan Side-by-Side Database SQLite</h3>
+        <p class="mt-0.5 text-xs text-zinc-400">
+          Kiri: ciphertext mentah langsung dari tabel <code class="font-mono text-zinc-300">transactions</code> · Kanan: hasil dekripsi oleh server.
+        </p>
+      </div>
+
+      <!-- Field Switcher -->
+      <div class="inline-flex rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-xs">
+        <button type="button" data-field="name" onclick="switchField('name')" class="field-tab rounded-md bg-zinc-800 px-3 py-1 font-medium text-white">
+          Nama
+        </button>
+        <button type="button" data-field="wa" onclick="switchField('wa')" class="field-tab rounded-md px-3 py-1 font-medium text-zinc-400 hover:text-white">
+          WhatsApp
+        </button>
+        <button type="button" data-field="uid" onclick="switchField('uid')" class="field-tab rounded-md px-3 py-1 font-medium text-zinc-400 hover:text-white">
+          User ID
+        </button>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="border-b border-zinc-800/80 bg-zinc-900/50 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            <th class="px-4 py-3">#ID</th>
+            <th class="px-4 py-3">Game</th>
+            <th class="px-4 py-3">
+              <span class="inline-flex items-center gap-1.5 text-amber-400">
+                <i data-lucide="database" class="h-3 w-3"></i>
+                Data Mentah SQLite (Ciphertext Base64)
+              </span>
+            </th>
+            <th class="px-4 py-3">
+              <span class="inline-flex items-center gap-1.5 text-emerald-400">
+                <i data-lucide="unlock" class="h-3 w-3"></i>
+                Hasil Dekripsi (Plaintext)
+              </span>
+            </th>
+            <th class="px-4 py-3 text-right">Detail</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-800/60">
+          {% for item in comparisons %}
+            <tr class="hover:bg-zinc-900/40">
+              <td class="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-zinc-500">#{{ item.id }}</td>
+              <td class="whitespace-nowrap px-4 py-3.5 text-xs text-zinc-300">{{ item.game_name }}</td>
+
+              <!-- Ciphertext Column -->
+              <td class="px-4 py-3.5">
+                <div class="field-view field-name">
+                  <div class="font-mono text-xs text-amber-300/90 break-all">{{ item.customer_name_cipher|short_cipher(24, 14) }}</div>
+                  <div class="mt-0.5 font-mono text-[10px] text-zinc-500">IV: {{ item.customer_name_iv[:16] }}…</div>
+                </div>
+                <div class="field-view field-wa hidden">
+                  <div class="font-mono text-xs text-amber-300/90 break-all">{{ item.whatsapp_cipher|short_cipher(24, 14) }}</div>
+                  <div class="mt-0.5 font-mono text-[10px] text-zinc-500">IV: {{ item.whatsapp_iv[:16] }}…</div>
+                </div>
+                <div class="field-view field-uid hidden">
+                  <div class="font-mono text-xs text-amber-300/90 break-all">{{ item.game_user_id_cipher|short_cipher(24, 14) }}</div>
+                  <div class="mt-0.5 font-mono text-[10px] text-zinc-500">IV: {{ item.game_user_id_iv[:16] }}…</div>
+                </div>
+              </td>
+
+              <!-- Plaintext Column -->
+              <td class="whitespace-nowrap px-4 py-3.5">
+                <span class="field-view field-name font-medium text-white">{{ item.customer_name_plain }}</span>
+                <span class="field-view field-wa hidden font-mono text-xs font-medium text-white">{{ item.whatsapp_plain }}</span>
+                <span class="field-view field-uid hidden font-mono text-xs font-medium text-white">{{ item.game_user_id_plain }}</span>
+              </td>
+
+              <td class="whitespace-nowrap px-4 py-3.5 text-right">
+                <button
+                  type="button"
+                  onclick='openDetailModal({{ item|tojson }})'
+                  class="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-white"
+                >
+                  Lihat Semua
+                </button>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="5" class="px-4 py-10 text-center text-xs text-zinc-500">
+                Belum ada data transaksi di database.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Admin Password Hash Proof -->
+  {% if admin_info %}
+  <div class="rounded-xl border border-zinc-800/80 bg-surface p-5">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="fingerprint" class="h-4 w-4 text-zinc-400"></i>
+        <h3 class="text-sm font-semibold text-white">Bukti Hashing Password Admin</h3>
+      </div>
+      <span class="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[10px] text-zinc-400">Tabel: admins</span>
+    </div>
+    <p class="mt-1 text-xs text-zinc-400">
+      Password akun <strong class="text-zinc-200">{{ admin_info.username }}</strong> disimpan sebagai hash satu arah menggunakan Werkzeug (tidak bisa didekripsi balik ke plaintext).
+    </p>
+    <div class="mt-3 break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] text-zinc-300">
+      {{ admin_info.password_hash }}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Detail Modal -->
+<div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+  <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-800 bg-surface p-5 shadow-2xl">
+    <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+      <h3 id="detail-title" class="text-sm font-semibold text-white">Detail Enkripsi Transaksi</h3>
+      <button type="button" onclick="closeDetailModal()" class="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
+        <i data-lucide="x" class="h-4 w-4"></i>
+      </button>
+    </div>
+    <div id="detail-body" class="mt-4 space-y-4"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let encryptClicks = 0;
+  let lastPlaintext = '';
+
+  function fillSample(text) {
+    document.getElementById('sim-plaintext').value = text;
+  }
+
+  async function runEncrypt() {
+    const plaintext = document.getElementById('sim-plaintext').value;
+    const errBox = document.getElementById('encrypt-error');
+    const resBox = document.getElementById('encrypt-result');
+    errBox.classList.add('hidden');
+
+    try {
+      const resp = await fetch('{{ url_for("api_encrypt") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plaintext }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        errBox.textContent = data.error || 'Terjadi kesalahan saat mengenkripsi.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (plaintext === lastPlaintext) {
+        encryptClicks += 1;
+      } else {
+        encryptClicks = 1;
+        lastPlaintext = plaintext;
+      }
+
+      document.getElementById('res-iv-hex').textContent = data.iv_hex;
+      document.getElementById('res-cipher-b64').textContent = data.ciphertext_b64;
+      document.getElementById('res-combined-b64').textContent = data.combined_b64;
+      document.getElementById('enc-count').textContent =
+        encryptClicks > 1
+          ? `Percobaan #${encryptClicks} — IV baru acak`
+          : '16 byte acak';
+
+      // Otomatis isi ke panel dekripsi agar verifikasi lebih cepat
+      document.getElementById('sim-payload').value = data.combined_b64;
+
+      resBox.classList.remove('hidden');
+      lucide.createIcons();
+    } catch (e) {
+      errBox.textContent = 'Gagal terhubung ke server.';
+      errBox.classList.remove('hidden');
+    }
+  }
+
+  async function runDecrypt() {
+    const payload = document.getElementById('sim-payload').value;
+    const errBox = document.getElementById('decrypt-error');
+    const resBox = document.getElementById('decrypt-result');
+    const matchBadge = document.getElementById('dec-match');
+    errBox.classList.add('hidden');
+    matchBadge.classList.add('hidden');
+    matchBadge.classList.remove('inline-flex');
+
+    try {
+      const resp = await fetch('{{ url_for("api_decrypt") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        errBox.textContent = data.error || 'Dekripsi gagal.';
+        errBox.classList.remove('hidden');
+        resBox.classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('dec-iv-hex').textContent = data.iv_hex;
+      document.getElementById('dec-plaintext').textContent = data.plaintext;
+
+      const original = document.getElementById('sim-plaintext').value;
+      if (original && data.plaintext === original) {
+        matchBadge.classList.remove('hidden');
+        matchBadge.classList.add('inline-flex');
+      }
+
+      resBox.classList.remove('hidden');
+    } catch (e) {
+      errBox.textContent = 'Gagal terhubung ke server.';
+      errBox.classList.remove('hidden');
+    }
+  }
+
+  function copyText(elementId) {
+    const text = document.getElementById(elementId).textContent;
+    navigator.clipboard.writeText(text);
+  }
+
+  function switchField(field) {
+    document.querySelectorAll('.field-view').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll(`.field-${field}`).forEach(el => el.classList.remove('hidden'));
+
+    document.querySelectorAll('.field-tab').forEach(btn => {
+      if (btn.dataset.field === field) {
+        btn.classList.add('bg-zinc-800', 'text-white');
+        btn.classList.remove('text-zinc-400');
+      } else {
+        btn.classList.remove('bg-zinc-800', 'text-white');
+        btn.classList.add('text-zinc-400');
+      }
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function openDetailModal(item) {
+    document.getElementById('detail-title').textContent =
+      `Detail Enkripsi Transaksi #${item.id} (${item.game_name})`;
+
+    const fields = [
+      { label: 'Nama Pelanggan', plain: item.customer_name_plain, cipher: item.customer_name_cipher, iv: item.customer_name_iv },
+      { label: 'Nomor WhatsApp', plain: item.whatsapp_plain, cipher: item.whatsapp_cipher, iv: item.whatsapp_iv },
+      { label: 'User ID Game', plain: item.game_user_id_plain, cipher: item.game_user_id_cipher, iv: item.game_user_id_iv },
+    ];
+
+    document.getElementById('detail-body').innerHTML = fields.map(f => `
+      <div class="rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-zinc-200">${escapeHtml(f.label)}</span>
+          <span class="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">Plaintext: ${escapeHtml(f.plain)}</span>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">IV (16 byte Hex)</div>
+          <div class="mt-0.5 break-all font-mono text-[11px] text-amber-300">${escapeHtml(f.iv)}</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-zinc-500">Ciphertext Base64 (IV + Ciphertext di SQLite)</div>
+          <div class="mt-0.5 break-all font-mono text-[11px] text-zinc-300">${escapeHtml(f.cipher)}</div>
+        </div>
+      </div>
+    `).join('');
+
+    const modal = document.getElementById('detail-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeDetailModal() {
+    const modal = document.getElementById('detail-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+</script>
+{% endblock %}

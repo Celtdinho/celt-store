@@ -1,0 +1,25 @@
+# Environment & secret keys (jangan commit file .env asli)
+.env
+!.env.example
+
+# Database lokal SQLite
+celt_store.db
+*.db
+*.sqlite3
+
+# Virtual environment Python
+venv/
+.venv/
+env/
+
+# Bytecode & cache Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# File sistem operasi & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

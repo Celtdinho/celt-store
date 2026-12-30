@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if mode == 'edit' %}Edit Transaksi #{{ transaction.id }}{% else %}Tambah Transaksi{% endif %} — Celt Store
+{% endblock %}
+{% block page_title %}
+  {% if mode == 'edit' %}Edit Transaksi #{{ transaction.id }}{% else %}Tambah Transaksi Baru{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-5">
+  <!-- Breadcrumb / Back -->
+  <a
+    href="{{ url_for('dashboard') }}"
+    class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
+  >
+    <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+    <span>Kembali ke Dashboard</span>
+  </a>
+
+  <!-- Form Card -->
+  <div class="overflow-hidden rounded-xl border border-zinc-800/80 bg-surface">
+    <div class="border-b border-zinc-800/80 px-6 py-4">
+      <h2 class="text-base font-semibold text-white">
+        {% if mode == 'edit' %}Perbarui Order Jasa Joki #{{ transaction.id }}{% else %}Input Order Jasa Joki Game{% endif %}
+      </h2>
+      <p class="mt-0.5 text-xs text-zinc-400">
+        {% if mode == 'edit' %}
+          Saat disimpan, field sensitif akan dienkripsi ulang dengan Initialization Vector (IV) acak yang baru.
+        {% else %}
+          Field sensitif pelanggan akan otomatis dienkripsi menggunakan {{ algo_name }} sebelum ditulis ke SQLite.
+        {% endif %}
+      </p>
+    </div>
+
+    <form method="post" class="space-y-6 p-6">
+      <!-- Bagian 1: Field Sensitif (Terenkripsi) -->
+      <div class="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+            <i data-lucide="lock" class="h-3.5 w-3.5"></i>
+            <span>Data Sensitif Pelanggan</span>
+          </div>
+          <span class="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300">
+            Terenkripsi {{ algo_name }}
+          </span>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label for="customer_name" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nama Pelanggan <span class="text-rose-400">*</span>
+            </label>
+            <input
+              id="customer_name"
+              name="customer_name"
+              type="text"
+              required
+              value="{{ transaction.customer_name or '' }}"
+              placeholder="Contoh: Raka Pratama"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label for="whatsapp" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nomor WhatsApp <span class="text-rose-400">*</span>
+            </label>
+            <input
+              id="whatsapp"
+              name="whatsapp"
+              type="text"
+              required
+              value="{{ transaction.whatsapp or '' }}"
+              placeholder="081234567890"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+
+          <div>
+            <label for="game_user_id" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              User ID Game <span class="text-rose-400">*</span>
+            </label>
+            <input
+              id="game_user_id"
+              name="game_user_id"
+              type="text"
+              required
+              value="{{ transaction.game_user_id or '' }}"
+              placeholder="123456789 (2345)"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian 2: Detail Transaksi -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <i data-lucide="gamepad-2" class="h-3.5 w-3.5 text-zinc-400"></i>
+            <span>Detail Order Jasa Joki</span>
+          </div>
+          <span class="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+            Plaintext (untuk rekap)
+          </span>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label for="catalog_select" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Pilih dari Katalog <span class="text-zinc-500">(opsional)</span>
+            </label>
+            <select
+              id="catalog_select"
+              onchange="applyCatalogProduct(this)"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-200 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="">-- Pilih layanan dari Katalog Jasa Joki --</option>
+              {% for prod in catalog_products %}
+                <option
+                  value="{{ prod.id }}"
+                  data-game="{{ prod.game_name }}"
+                  data-package="{{ prod.package_name }}"
+                  data-price="{{ prod.selling_price }}"
+                >
+                  {{ prod.game_name }} — {{ prod.package_name }} ({{ prod.selling_price|rupiah }})
+                </option>
+              {% endfor %}
+            </select>
+            <p class="mt-1 text-[11px] text-zinc-500">
+              Otomatis mengisi kolom Nama Game / Produk dan Harga (Rp) di bawah.
+            </p>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="game_name" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Nama Game / Produk <span class="text-rose-400">*</span>
+            </label>
+            <input
+              id="game_name"
+              name="game_name"
+              list="game-options"
+              type="text"
+              required
+              value="{{ transaction.game_name or '' }}"
+              placeholder="Pilih atau ketik nama game"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+            <datalist id="game-options">
+              {% for game in game_options %}
+                <option value="{{ game }}"></option>
+              {% endfor %}
+            </datalist>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              {% for game in game_options[:5] %}
+                <button
+                  type="button"
+                  onclick="document.getElementById('game_name').value='{{ game }}'"
+                  class="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
+                >
+                  {{ game }}
+                </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div>
+            <label for="price" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Harga (Rp) <span class="text-rose-400">*</span>
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-500">
+                Rp
+              </span>
+              <input
+                id="price"
+                name="price"
+                type="number"
+                min="1"
+                step="1"
+                required
+                value="{{ transaction.price or '' }}"
+                placeholder="150000"
+                class="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-3.5 font-mono text-sm text-white placeholder-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="status" class="mb-1.5 block text-xs font-medium text-zinc-300">
+              Status Transaksi
+            </label>
+            <select
+              id="status"
+              name="status"
+              class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              {% for opt in status_options %}
+                <option value="{{ opt }}" {% if (transaction.status or 'Proses') == opt %}selected{% endif %}>
+                  {{ opt }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col-reverse gap-2.5 border-t border-zinc-800/80 pt-5 sm:flex-row sm:justify-end">
+        <a
+          href="{{ url_for('dashboard') }}"
+          class="rounded-lg border border-zinc-800 px-4 py-2 text-center text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800"
+        >
+          Batal
+        </a>
+        <button
+          type="submit"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+        >
+          <i data-lucide="lock" class="h-4 w-4"></i>
+          <span>
+            {% if mode == 'edit' %}Simpan &amp; Enkripsi Ulang{% else %}Enkripsi &amp; Simpan{% endif %}
+          </span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function applyCatalogProduct(selectEl) {
+    const option = selectEl.options[selectEl.selectedIndex];
+    if (!option || !option.value) return;
+
+    const game = option.getAttribute('data-game') || '';
+    const pkg = option.getAttribute('data-package') || '';
+    const price = option.getAttribute('data-price') || '';
+
+    document.getElementById('game_name').value = pkg ? `${game} - ${pkg}` : game;
+    document.getElementById('price').value = price;
+  }
+</script>
+{% endblock %}
